@@ -1,6 +1,7 @@
 import argparse
 import json
 import random
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -21,18 +22,27 @@ def pick_file_names(annotation_path, count, available_names, rng):
 
 
 def fetch_chunk(members, out_dir):
-    archive = RemoteZip(IMAGES_URL)
+    archive = RemoteZip(IMAGES_URL, timeout=(15, 60))
     for member in members:
         expected_bytes = archive.getinfo(member).file_size
         target = out_dir / member
-        for _ in range(6):
+        for attempt in range(8):
             if target.exists() and target.stat().st_size == expected_bytes:
                 break
             try:
                 archive.extract(member, out_dir)
             except Exception as error:  # noqa: BLE001
-                print("retry", member, type(error).__name__, flush=True)
-                archive = RemoteZip(IMAGES_URL)
+                wait_s = min(5 * 2**attempt, 120)
+                print(
+                    "retry",
+                    member,
+                    type(error).__name__,
+                    str(error)[:80],
+                    "wait",
+                    wait_s,
+                    flush=True,
+                )
+                time.sleep(wait_s)
         else:
             print("gave up on", member, flush=True)
 
@@ -41,7 +51,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--train", type=int, default=1800)
     parser.add_argument("--val", type=int, default=500)
-    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -50,7 +60,7 @@ def main():
     out_dir = root / "images"
     rng = random.Random(args.seed)
 
-    with RemoteZip(IMAGES_URL) as archive:
+    with RemoteZip(IMAGES_URL, timeout=(15, 60)) as archive:
         member_by_name = {Path(n).name: n for n in archive.namelist() if n.lower().endswith(".jpg")}
         print(len(member_by_name), "jpg files in images.zip")
         selected = {}
