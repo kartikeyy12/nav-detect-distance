@@ -1,0 +1,13 @@
+split,class,images,boxes
+train,barrier,214,586
+train,cone,255,1177
+train,drum,68,327
+train,fence,86,145
+train,tubular_marker,94,355
+train,vertical_panel,70,724
+val,barrier,59,164
+val,cone,77,322
+val,drum,29,142
+val,fence,34,55
+val,tubular_marker,34,90
+val,vertical_panel,12,62
