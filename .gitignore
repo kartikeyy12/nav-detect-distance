@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+/data/
+/runs/
+/clips/
+*.pt
+!weights/*.pt
+*.onnx
+*.engine
+*.zip
+*.mp4
+*.avi
+*.mov
+*.mkv
