@@ -1,0 +1,14 @@
+{
+  "confidence_threshold": 0.6,
+  "imgsz": 960,
+  "train": {
+    "images_checked": 647,
+    "images_with_stop_sign": 21,
+    "boxes": 24
+  },
+  "val": {
+    "images_checked": 251,
+    "images_with_stop_sign": 8,
+    "boxes": 8
+  }
+}
