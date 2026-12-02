@@ -1,0 +1,24 @@
+{
+  "scenes_used": 606,
+  "mini_scenes_excluded": 10,
+  "classes": {
+    "cone": {
+      "count": 96581,
+      "median_m": 1.122,
+      "mean_m": 1.071,
+      "std_m": 0.268,
+      "relative_std": 0.239,
+      "p05_m": 0.698,
+      "p95_m": 1.424
+    },
+    "barrier": {
+      "count": 149764,
+      "median_m": 0.98,
+      "mean_m": 0.982,
+      "std_m": 0.151,
+      "relative_std": 0.154,
+      "p05_m": 0.776,
+      "p95_m": 1.221
+    }
+  }
+}
