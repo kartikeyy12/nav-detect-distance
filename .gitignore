@@ -16,3 +16,4 @@ __pycache__/
 *.mov
 *.mkv
 results/nuscenes_mini_gt.csv
+results/nuscenes_mini_gt.csv
