@@ -1,0 +1,12 @@
+[
+  {
+    "split": "val",
+    "images": 69,
+    "boxes": 75
+  },
+  {
+    "split": "train",
+    "images": 1000,
+    "boxes": 1138
+  }
+]

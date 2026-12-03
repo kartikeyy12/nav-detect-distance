@@ -1,8 +1,8 @@
 {
   "shared_file_names": 0,
-  "shared_videos": 66,
-  "val_images": 251,
-  "val_images_clean": 121,
-  "min_gps_gap_m": 173.6,
-  "median_gps_gap_m": 676.0
+  "shared_videos": 118,
+  "val_images": 500,
+  "val_images_clean": 177,
+  "min_gps_gap_m": 172.0,
+  "median_gps_gap_m": 631.7
 }

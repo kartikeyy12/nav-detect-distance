@@ -2,13 +2,13 @@
   "confidence_threshold": 0.6,
   "imgsz": 960,
   "train": {
-    "images_checked": 647,
-    "images_with_stop_sign": 21,
-    "boxes": 24
+    "images_checked": 1278,
+    "images_with_stop_sign": 39,
+    "boxes": 42
   },
   "val": {
-    "images_checked": 251,
-    "images_with_stop_sign": 8,
-    "boxes": 8
+    "images_checked": 500,
+    "images_with_stop_sign": 19,
+    "boxes": 20
   }
 }
