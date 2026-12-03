@@ -28,3 +28,15 @@ def bottom_is_usable(box_bottom_px: float, image_height_px: float, margin_px: fl
 def range_m(depth_m: float, u_px: float, cx_px: float, focal_px: float) -> float:
     lateral_m = (u_px - cx_px) * depth_m / focal_px
     return math.hypot(lateral_m, depth_m)
+
+
+# forward ground distance converted to depth along the optical axis, comparable with size_depth_m
+def ground_depth_m(
+    focal_px: float,
+    camera_height_m: float,
+    pitch_rad: float,
+    box_bottom_px: float,
+    cy_px: float,
+) -> float:
+    forward_m = ground_forward_m(focal_px, camera_height_m, pitch_rad, box_bottom_px, cy_px)
+    return forward_m * math.cos(pitch_rad) + camera_height_m * math.sin(pitch_rad)

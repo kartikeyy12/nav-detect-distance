@@ -84,6 +84,7 @@ def main():
                     "scene": scene_name[sample["scene_token"]],
                     "sample_token": sample["token"],
                     "annotation_token": box.token,
+                    "instance_token": annotation["instance_token"],
                     "image": str(Path(image_path).relative_to(DATAROOT)),
                     "class": class_name,
                     "visibility": visibility_level.get(annotation["visibility_token"], ""),
