@@ -15,6 +15,7 @@ def main():
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--fraction", type=float, default=1.0)
+    parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
 
@@ -29,8 +30,8 @@ def main():
         fraction=args.fraction,
         seed=0,
         amp=True,
-        workers=8,
-        cache=True,
+        workers=args.workers,
+        cache=False,
         patience=20,
         project=str(PROJECT_DIR),
         name=args.name,
