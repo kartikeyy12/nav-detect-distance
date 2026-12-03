@@ -15,8 +15,8 @@ BATCH_SIZE = 16
 
 
 def roadwork_image_paths(split):
-    paths = (OUT_ROOT / "images" / split).glob("*.jpg")
-    return sorted(p for p in paths if not p.name.startswith("coco_"))
+    paths = (OUT_ROOT / "images" / split).iterdir()
+    return sorted(p for p in paths if p.suffix.lower() == ".jpg" and not p.name.startswith("coco_"))
 
 
 def label_path_for(image_path):
@@ -61,7 +61,7 @@ def write_labels(path, detections):
 def write_overlays(found, count, rng):
     overlay_dir = OUT_ROOT / "pseudo_overlays"
     overlay_dir.mkdir(exist_ok=True)
-    for old in overlay_dir.glob("*.jpg"):
+    for old in overlay_dir.iterdir():
         old.unlink()
     for path in rng.sample(sorted(found), min(count, len(found))):
         picture = cv2.imread(str(path))
