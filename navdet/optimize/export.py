@@ -8,6 +8,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import yaml
 
 EXPORT_DIR = Path.home() / "data" / "export"
 DATA_YAML = Path.home() / "data" / "navdet" / "data.yaml"
@@ -60,6 +61,26 @@ def letterbox(image, size=IMGSZ):
 def calibration_paths(directory=TRAIN_IMAGES, count=CALIBRATION_IMAGES, seed=CALIBRATION_SEED):
     paths = sorted(p for p in Path(directory).iterdir() if p.suffix.lower() in IMAGE_SUFFIXES)
     return random.Random(seed).sample(paths, min(count, len(paths)))
+
+
+def calibration_yaml(directory=EXPORT_DIR, data_yaml=DATA_YAML, train_images=TRAIN_IMAGES):
+    root = Path(directory) / "calibration"
+    shutil.rmtree(root, ignore_errors=True)
+    images, labels = root / "images" / "val", root / "labels" / "val"
+    images.mkdir(parents=True)
+    labels.mkdir(parents=True)
+    label_source = Path(str(train_images).replace("/images/", "/labels/"))
+    for image in calibration_paths(train_images):
+        shutil.copy2(image, images / image.name)
+        label = label_source / f"{image.stem}.txt"
+        if label.exists():
+            shutil.copy2(label, labels / label.name)
+    config = yaml.safe_load(Path(data_yaml).read_text())
+    config.pop("path", None)
+    config["train"] = config["val"] = str(images)
+    target = root / "calibration.yaml"
+    target.write_text(yaml.safe_dump(config))
+    return target
 
 
 def make_reader(input_name, paths, size):
@@ -119,7 +140,6 @@ def quantize_onnx(source, target, image_paths):
                 activation_type=QuantType.QUInt8,
                 op_types_to_quantize=["Conv"],
                 calibrate_method=methods[method],
-                extra_options={"CalibMaxIntermediateOutputs": 4},
             )
             target.with_suffix(".prep.onnx").unlink(missing_ok=True)
             return method
@@ -130,6 +150,8 @@ def quantize_onnx(source, target, image_paths):
 
 def replace(source, target):
     source, target = Path(source), Path(target)
+    if source.resolve() == target.resolve():
+        return
     if target.is_dir():
         shutil.rmtree(target)
     else:
@@ -157,7 +179,7 @@ def export_onnx(paths):
 def export_openvino(paths, key, bits=None):
     options = {"format": "openvino", "imgsz": IMGSZ}
     if bits:
-        options.update(precision_kwargs(bits), data=str(DATA_YAML))
+        options.update(precision_kwargs(bits), data=str(calibration_yaml()))
     replace(export_with(paths["pt"], **options), paths[key])
 
 
@@ -170,7 +192,7 @@ def export_engine(paths, key, bits):
         **precision_kwargs(bits),
     }
     if bits == 8:
-        options["data"] = str(DATA_YAML)
+        options["data"] = str(calibration_yaml())
     replace(export_with(paths["pt"], **options), paths[key])
 
 

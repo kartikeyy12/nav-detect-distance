@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 from importlib import metadata
 from pathlib import Path
 
@@ -172,10 +173,22 @@ def package_version(*names):
     return None
 
 
-def run_rows(paths, manifest, val_paths, timing_paths, only=None, on_row=None):
+def run_child(weights, *arguments):
+    command = [sys.executable, "-m", "navdet.optimize.benchmark", "--weights", str(weights)]
+    result = subprocess.run(command + list(arguments), capture_output=True, text=True, check=False)
+    lines = [line for line in result.stdout.splitlines() if line.startswith("{")]
+    if result.returncode != 0 or not lines:
+        if result.returncode in (-9, 137):
+            raise RuntimeError("process killed, most likely out of memory")
+        tail = (result.stderr.strip().splitlines() or [f"exit code {result.returncode}"])[-1]
+        raise RuntimeError(f"exit code {result.returncode}: {tail}")
+    return json.loads(lines[-1])
+
+
+def run_rows(weights, paths, manifest, only=None, on_row=None):
     rows, failed, accuracy_cache = [], {}, {}
     for spec in ROWS:
-        name, artifact, device, precision = spec
+        name, artifact, _, precision = spec
         if only and name not in only:
             continue
         path = paths[artifact]
@@ -185,21 +198,39 @@ def run_rows(paths, manifest, val_paths, timing_paths, only=None, on_row=None):
             continue
         half = precision == "fp16" and artifact == "pt"
         key = (artifact, half)
+        if key not in accuracy_cache:
+            options = ["--child-accuracy", artifact] + (["--half"] if half else [])
+            try:
+                accuracy_cache[key] = run_child(weights, *options)
+            except RuntimeError as error:
+                accuracy_cache[key] = {}
+                failed[f"{name}:accuracy"] = str(error)
         try:
-            if key not in accuracy_cache:
-                accuracy_cache[key] = measure_accuracy(path, artifact, half, val_paths)
-        except Exception as error:  # noqa: BLE001
-            accuracy_cache[key] = {}
-            failed[f"{name}:accuracy"] = f"{type(error).__name__}: {error}"
-        try:
-            speed = time_model(load_model(path, artifact), timing_paths, device, half)
-        except Exception as error:  # noqa: BLE001
-            failed[name] = f"{type(error).__name__}: {error}"
+            speed = run_child(weights, "--child-time", name)
+        except RuntimeError as error:
+            failed[name] = str(error)
             continue
         rows.append(assemble_row(spec, size_mb(path), speed, accuracy_cache[key]))
         if on_row:
             on_row(rows, failed)
     return add_speedups(rows), failed
+
+
+def run_as_child(args, weights, paths):
+    val_paths = image_lists()["roadwork_val"]
+    if args.child_accuracy:
+        half = args.half
+        print(
+            json.dumps(
+                measure_accuracy(paths[args.child_accuracy], args.child_accuracy, half, val_paths)
+            )
+        )
+        return
+    spec = next(s for s in ROWS if s[0] == args.child_time)
+    _, artifact, device, precision = spec
+    half = precision == "fp16" and artifact == "pt"
+    model = load_model(paths[artifact], artifact)
+    print(json.dumps(time_model(model, val_paths[:TIMED_IMAGES], device, half)))
 
 
 def read_manifest(directory):
@@ -232,7 +263,15 @@ def main():
     parser.add_argument("--rebuild", action="store_true")
     parser.add_argument("--rows", nargs="*")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--child-accuracy")
+    parser.add_argument("--child-time")
+    parser.add_argument("--half", action="store_true")
     args = parser.parse_args()
+
+    if args.child_accuracy or args.child_time:
+        weights = Path(args.weights)
+        run_as_child(args, weights, artifact_paths(weights.stem))
+        return
 
     utilization = gpu_utilization()
     if utilization is not None and utilization > MAX_GPU_UTILIZATION and not args.force:
@@ -245,7 +284,6 @@ def main():
     else:
         manifest = build_all(weights, rebuild=args.rebuild)
     paths = artifact_paths(weights.stem)
-    val_paths = image_lists()["roadwork_val"]
     kept = []
     csv_path = RESULTS_DIR / "benchmark.csv"
     if args.rows and csv_path.exists():
@@ -254,7 +292,7 @@ def main():
     def save(rows, failed):
         write_results(kept + rows, failed, manifest)
 
-    rows, failed = run_rows(paths, manifest, val_paths, val_paths[:TIMED_IMAGES], args.rows, save)
+    rows, failed = run_rows(weights, paths, manifest, args.rows, save)
     table, notes = write_results(kept + rows, failed, manifest)
     print(table.to_string(index=False))
     print(json.dumps(notes["failed"], indent=2))

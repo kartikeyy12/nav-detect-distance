@@ -153,7 +153,7 @@ RMS difference between fitted ground pitch and mount pitch: 1.02 deg.
 
 ### Edge optimization
 
-Model: YOLO26n, 640 px, batch 1, 300 ROADWork val images after 30 warm up images. Times are per image from Ultralytics (preprocess, inference, postprocess). `fps_end_to_end` uses the total, `fps_model_only` the inference time alone. mAP is on the ROADWork val set. FP16 is slower than FP32 on the GPU for a model this small. The INT8 ONNX, OpenVINO and TensorRT rows are missing: INT8 quantization failed, the TensorRT build hung, and the OpenVINO timing run did not finish on this machine (4 GB GPU, 7.4 GB RAM under WSL).
+Model: YOLO26n, 640 px, batch 1, 300 ROADWork val images after 30 warm up images. Times are per image from Ultralytics (preprocess, inference, postprocess). `fps_end_to_end` uses the total, `fps_model_only` the inference time alone. mAP is on the ROADWork val set. `speedup_vs_baseline` compares CPU rows with PyTorch FP32 on CPU and GPU rows with PyTorch FP32 on GPU. All INT8 models are calibrated on 64 training images: MinMax static quantization of the convolutions for ONNX Runtime, NNCF for OpenVINO, ModelOpt for TensorRT. Ultralytics recommends 300 or more, so the INT8 numbers are probably a little pessimistic.
 
 <!-- BEGIN benchmark -->
 | name | precision | size_mb | total_ms | fps_end_to_end | inference_ms | fps_model_only | mAP50 | mAP50-95 | speedup_vs_baseline |
@@ -162,6 +162,11 @@ Model: YOLO26n, 640 px, batch 1, 300 ROADWork val images after 30 warm up images
 | pt_fp32_gpu | fp32 | 5.47 | 17.98 | 55.6 | 14.26 | 70.1 | 0.4836 | 0.2628 | 1.0 |
 | pt_fp16_gpu | fp16 | 5.47 | 20.11 | 49.7 | 16.14 | 61.9 | 0.4802 | 0.2615 | 0.89 |
 | onnx_fp32_cpu | fp32 | 9.86 | 28.03 | 35.7 | 25.47 | 39.3 | 0.4795 | 0.2592 | 1.11 |
+| onnx_int8_cpu | int8 | 3.01 | 33.85 | 29.5 | 31.31 | 31.9 | 0.4528 | 0.241 | 0.92 |
+| openvino_fp32_cpu | fp32 | 10.02 | 19.33 | 51.7 | 16.75 | 59.7 | 0.4794 | 0.2592 | 1.61 |
+| openvino_int8_cpu | int8 | 3.32 | 12.28 | 81.4 | 9.82 | 101.8 | 0.4728 | 0.2517 | 2.53 |
+| trt_fp16_gpu | fp16 | 61.56 | 4.76 | 210.1 | 1.89 | 528.9 | 0.4799 | 0.2583 | 3.78 |
+| trt_int8_gpu | int8 | 38.45 | 5.51 | 181.6 | 2.31 | 433.3 | 0.4727 | 0.2533 | 3.26 |
 
 | setting | value |
 |---|---|
@@ -170,8 +175,10 @@ Model: YOLO26n, 640 px, batch 1, 300 ROADWork val images after 30 warm up images
 | gpu | NVIDIA GeForce RTX 3050 Laptop GPU |
 | ultralytics | 8.4.225 |
 | onnxruntime | 1.32.0 |
-| tensorrt |  |
+| tensorrt | 11.5.0.63 |
 <!-- END benchmark -->
+
+OpenVINO INT8 is the best CPU option: 2.5x faster end to end than PyTorch, 3.3 MB, and 1.1 mAP50-95 points lower. ONNX Runtime INT8 is also small (3.0 MB, 1.8 points below ONNX FP32) but slower than its FP32 version on this CPU. On the GPU, TensorRT FP16 reaches 210 FPS end to end, 3.8x PyTorch FP32, for a 0.5 point loss. TensorRT INT8 is not faster than FP16 here, and 1.0 point below PyTorch FP32. FP16 in plain PyTorch is slower than FP32 on the GPU for a model this small. The size column for TensorRT is the engine file, which includes runtime data, so it is not comparable with the other rows.
 
 ### Extras
 

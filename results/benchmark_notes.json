@@ -4,7 +4,7 @@
   "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
   "ultralytics": "8.4.225",
   "onnxruntime": "1.32.0",
-  "tensorrt": null,
+  "tensorrt": "11.5.0.63",
   "int8_calibration": null,
   "failed": {}
 }
