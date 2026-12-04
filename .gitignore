@@ -17,3 +17,5 @@ __pycache__/
 *.mkv
 results/nuscenes_mini_gt.csv
 results/nuscenes_mini_gt.csv
+outputs/
+results/run_failures.txt

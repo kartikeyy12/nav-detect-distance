@@ -1,0 +1,10 @@
+{
+  "cpu_model": "AMD Ryzen 7 5800H with Radeon Graphics",
+  "logical_cpus": 12,
+  "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "ultralytics": "8.4.225",
+  "onnxruntime": "1.32.0",
+  "tensorrt": null,
+  "int8_calibration": null,
+  "failed": {}
+}

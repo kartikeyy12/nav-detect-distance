@@ -1,0 +1,101 @@
+{
+  "scenes": {
+    "scene-0061": {
+      "location": "singapore-onenorth",
+      "mount_height_m": 1.511,
+      "mount_pitch_deg": 0.32,
+      "fit_height_m": 1.328,
+      "fit_pitch_deg": 1.07,
+      "fit_inliers": 1583
+    },
+    "scene-0103": {
+      "location": "boston-seaport",
+      "mount_height_m": 1.495,
+      "mount_pitch_deg": -0.49,
+      "fit_height_m": 1.544,
+      "fit_pitch_deg": -0.47,
+      "fit_inliers": 669
+    },
+    "scene-0553": {
+      "location": "boston-seaport",
+      "mount_height_m": 1.495,
+      "mount_pitch_deg": -0.49,
+      "fit_height_m": 1.378,
+      "fit_pitch_deg": -0.51,
+      "fit_inliers": 682
+    },
+    "scene-0655": {
+      "location": "boston-seaport",
+      "mount_height_m": 1.495,
+      "mount_pitch_deg": -0.49,
+      "fit_height_m": 1.515,
+      "fit_pitch_deg": -0.31,
+      "fit_inliers": 746
+    },
+    "scene-0757": {
+      "location": "boston-seaport",
+      "mount_height_m": 1.495,
+      "mount_pitch_deg": -0.49,
+      "fit_height_m": 1.754,
+      "fit_pitch_deg": 1.43,
+      "fit_inliers": 217
+    },
+    "scene-0796": {
+      "location": "singapore-queenstown",
+      "mount_height_m": 1.511,
+      "mount_pitch_deg": 0.32,
+      "fit_height_m": 1.559,
+      "fit_pitch_deg": 1.15,
+      "fit_inliers": 92
+    },
+    "scene-0916": {
+      "location": "singapore-queenstown",
+      "mount_height_m": 1.511,
+      "mount_pitch_deg": 0.32,
+      "fit_height_m": 1.754,
+      "fit_pitch_deg": 1.67,
+      "fit_inliers": 462
+    },
+    "scene-1077": {
+      "location": "singapore-hollandvillage",
+      "mount_height_m": 1.511,
+      "mount_pitch_deg": 0.32,
+      "fit_height_m": 1.457,
+      "fit_pitch_deg": 0.49,
+      "fit_inliers": 254
+    },
+    "scene-1094": {
+      "location": "singapore-hollandvillage",
+      "mount_height_m": 1.511,
+      "mount_pitch_deg": 0.32,
+      "fit_height_m": 1.533,
+      "fit_pitch_deg": -0.0,
+      "fit_inliers": 247
+    },
+    "scene-1100": {
+      "location": "singapore-hollandvillage",
+      "mount_height_m": 1.511,
+      "mount_pitch_deg": 0.32,
+      "fit_height_m": 2.085,
+      "fit_pitch_deg": 2.21,
+      "fit_inliers": 294
+    }
+  },
+  "pitch_fit_minus_mount_rms_deg": 1.02,
+  "heights": {
+    "cone": {
+      "prior_median_m": 1.122,
+      "mini_annotation_median_m": 0.754,
+      "mini_implied_from_pixels_median_m": 0.802,
+      "boxes": 418,
+      "objects": 68
+    },
+    "barrier": {
+      "prior_median_m": 0.98,
+      "mini_annotation_median_m": 1.091,
+      "mini_implied_from_pixels_median_m": 1.138,
+      "boxes": 327,
+      "objects": 36
+    }
+  }
+}

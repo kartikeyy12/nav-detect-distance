@@ -1,0 +1,17 @@
+set,class,boxes,mAP50,mAP50-95
+roadwork_val,cone,1581,0.6334,0.3609
+roadwork_val,barrier,768,0.3818,0.2021
+roadwork_val,drum,441,0.6275,0.3197
+roadwork_val,tubular_marker,563,0.4508,0.2702
+roadwork_val,vertical_panel,376,0.5147,0.2774
+roadwork_val,fence,261,0.2931,0.1464
+roadwork_val,all,3990,0.4836,0.2628
+roadwork_val_clean,cone,603,0.7045,0.4091
+roadwork_val_clean,barrier,230,0.4149,0.231
+roadwork_val_clean,drum,141,0.7121,0.3872
+roadwork_val_clean,tubular_marker,295,0.5292,0.3119
+roadwork_val_clean,vertical_panel,113,0.6386,0.3181
+roadwork_val_clean,fence,91,0.3567,0.1876
+roadwork_val_clean,all,1473,0.5593,0.3075
+coco_val,stop_sign,75,0.8511,0.7084
+coco_val,all,75,0.8511,0.7084

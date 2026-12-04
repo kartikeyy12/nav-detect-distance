@@ -1,0 +1,24 @@
+{
+  "boxes": 315,
+  "objects": 80,
+  "spearman_s_hat_vs_s_gt": -0.036,
+  "median_abs_rel_err_expansion": 0.759,
+  "median_abs_rel_err_ttc": 0.41,
+  "fraction_s_hat_positive": 0.679,
+  "0-20 m": {
+    "boxes": 185,
+    "objects": 69,
+    "spearman_s_hat_vs_s_gt": -0.094,
+    "median_abs_rel_err_expansion": 0.899,
+    "median_abs_rel_err_ttc": 0.523,
+    "fraction_s_hat_positive": 0.605
+  },
+  "20+ m": {
+    "boxes": 130,
+    "objects": 60,
+    "spearman_s_hat_vs_s_gt": 0.211,
+    "median_abs_rel_err_expansion": 0.58,
+    "median_abs_rel_err_ttc": 0.333,
+    "fraction_s_hat_positive": 0.785
+  }
+}

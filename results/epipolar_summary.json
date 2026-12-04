@@ -1,0 +1,11 @@
+{
+  "pairs": 71,
+  "median_baseline_m": 2.133,
+  "median_inliers": 709.0,
+  "median_sampson_est_px": 0.209,
+  "median_sampson_gt_px": 0.843,
+  "median_rotation_error_deg": 0.101,
+  "median_direction_error_deg": 1.006,
+  "p90_rotation_error_deg": 0.21,
+  "p90_direction_error_deg": 2.271
+}

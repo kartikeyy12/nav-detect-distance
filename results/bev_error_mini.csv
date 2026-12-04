@@ -1,0 +1,9 @@
+class,range_m,boxes,objects,median_abs_lateral_err_m,median_abs_depth_err_m,thin
+cone,0-10,26,12,0.07,0.29,False
+cone,10-20,131,49,0.27,0.83,False
+cone,20-30,156,46,0.47,2.39,False
+cone,30+,125,39,0.66,9.89,False
+barrier,0-10,10,6,0.18,0.65,True
+barrier,10-20,55,28,0.45,1.31,False
+barrier,20-30,35,19,1.22,7.5,False
+barrier,30+,247,26,0.69,13.36,False

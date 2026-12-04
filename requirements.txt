@@ -1,0 +1,11 @@
+ultralytics
+nuscenes-devkit
+opencv-python
+numpy
+pandas
+pyyaml
+pillow
+onnx
+onnxruntime
+pytest
+ruff
