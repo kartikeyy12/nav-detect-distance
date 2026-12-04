@@ -153,7 +153,7 @@ RMS difference between fitted ground pitch and mount pitch: 1.02 deg.
 
 ### Edge optimization
 
-Model: YOLO26n, 640 px, batch 1, 300 ROADWork val images after 30 warm up images. Times are per image from Ultralytics (preprocess, inference, postprocess). `fps_end_to_end` uses the total, `fps_model_only` the inference time alone. mAP is on the ROADWork val set. INT8 ONNX is post training static quantization of the convolutions with MinMax calibration on 64 training images.
+Model: YOLO26n, 640 px, batch 1, 300 ROADWork val images after 30 warm up images. Times are per image from Ultralytics (preprocess, inference, postprocess). `fps_end_to_end` uses the total, `fps_model_only` the inference time alone. mAP is on the ROADWork val set. FP16 is slower than FP32 on the GPU for a model this small. The INT8 ONNX, OpenVINO and TensorRT rows are missing: INT8 quantization failed, the TensorRT build hung, and the OpenVINO timing run did not finish on this machine (4 GB GPU, 7.4 GB RAM under WSL).
 
 <!-- BEGIN benchmark -->
 | name | precision | size_mb | total_ms | fps_end_to_end | inference_ms | fps_model_only | mAP50 | mAP50-95 | speedup_vs_baseline |
@@ -245,7 +245,7 @@ Model: YOLO26n, 640 px, batch 1, 300 ROADWork val images after 30 warm up images
 - The detector is trained on road work imagery and evaluated for distance on nuScenes without fine tuning, so the matched recall is also a domain shift measurement.
 - Barriers are rarely matched on nuScenes with the detector boxes, so the barrier rows in the detector-box table rest on a handful of boxes.
 - The flow-based scale change does not follow ground truth on boxes this small (rank correlation near zero), so the flow code works but is not a usable time to collision signal here.
-- Not done: YOLO26s comparison (training was stopped for time), pruning, RAFT flow, stereo depth.
+- Not done: INT8 and TensorRT results, YOLO26s comparison (training was stopped for time), pruning, RAFT flow, stereo depth.
 
 ## Reproduce
 
