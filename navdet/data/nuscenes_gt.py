@@ -6,6 +6,7 @@ import numpy as np
 from nuscenes.nuscenes import NuScenes
 from nuscenes.utils.geometry_utils import BoxVisibility, view_points
 
+from navdet.geometry.occlusion import occlusion_fraction
 from navdet.geometry.priors import CLASS_BY_CATEGORY
 
 DATAROOT = Path.home() / "data" / "nuscenes"
@@ -16,6 +17,7 @@ MIN_CORNER_DEPTH_M = 0.5
 EDGE_MARGIN_PX = 3
 GOOD_VISIBILITY = {"v60-80", "v80-100"}
 MIN_HEIGHT_PX = 20
+OCCLUDER_PREFIXES = ("vehicle.", "human.pedestrian.")
 
 
 def project_box(box, intrinsic, width_px, height_px):
@@ -62,6 +64,7 @@ def range_bin(depth_m):
 def main():
     nusc = NuScenes(version="v1.0-mini", dataroot=str(DATAROOT), verbose=False)
     scene_name = {s["token"]: s["name"] for s in nusc.scene}
+    night_scene = {s["name"] for s in nusc.scene if "night" in s["description"].lower()}
     visibility_level = {v["token"]: v["level"] for v in nusc.visibility}
     rows = []
     for sample in nusc.sample:
@@ -71,6 +74,12 @@ def main():
         image_path, boxes, intrinsic = nusc.get_sample_data(
             cam_token, box_vis_level=BoxVisibility.NONE
         )
+        occluders = [
+            geometry
+            for box in boxes
+            if box.name.startswith(OCCLUDER_PREFIXES)
+            and (geometry := project_box(box, intrinsic, cam["width"], cam["height"]))
+        ]
         for box in boxes:
             class_name = CLASS_BY_CATEGORY.get(box.name)
             geometry = (
@@ -89,6 +98,8 @@ def main():
                     "class": class_name,
                     "visibility": visibility_level.get(annotation["visibility_token"], ""),
                     "num_lidar_pts": annotation["num_lidar_pts"],
+                    "night": scene_name[sample["scene_token"]] in night_scene,
+                    "occlusion": round(occlusion_fraction(geometry, occluders), 3),
                     "focal_px": round(calib["camera_intrinsic"][0][0], 3),
                     "cx_px": round(calib["camera_intrinsic"][0][2], 3),
                     "cy_px": round(calib["camera_intrinsic"][1][2], 3),

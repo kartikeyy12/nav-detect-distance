@@ -1,6 +1,6 @@
 # nav-detect-distance
 
-Detects traffic cones, barriers and stop signs in images and video and writes the estimated distance on each box, for example `Cone, 12.4m`. Distance comes from geometry: an object size prior and the ground plane, fused in log space. The detector is YOLO26n, exported and benchmarked for edge use.
+Detects traffic cones, barriers and stop signs in images and video and writes the estimated distance on each box, for example `Cone, 12.4m`. Distance comes from geometry: an object size prior, calibrated on the fly from nearby objects, and the ground plane, fused in log space. The detector is YOLO26n, exported and benchmarked for edge use.
 
 ![demo](docs/demo.gif)
 
@@ -12,6 +12,7 @@ Demo frames are nuScenes mini scene-0061 (CAM_FRONT, left) with the estimated po
 - **Size distance.** `Z = f * H / h_px`, with `H` the per-class median height from nuScenes trainval (606 scenes, mini scenes excluded). The stop sign height is the 0.762 m (30 in) standard sign and its spread is an assumption.
 - **Ground distance.** From the box bottom, camera height and pitch: `Z = h / (sin p + ((v - cy) / f) cos p)`. Not used for stop signs, whose box does not touch the ground, or for boxes cut by the image bottom.
 - **Fusion.** Inverse variance weighting of the two estimates in log space. Size variance is the prior spread plus a 2 px box error. Ground variance comes from a 2 px error and a 1.0 degree pitch error. The pitch figure is the RMS difference between per-scene fitted ground pitch and the mounted camera pitch on the nuScenes mini scenes (table below).
+- **Adaptive size prior.** The nuScenes height is the annotation box height, which is larger than the box the detector draws, so the fixed prior reads about 50 percent high. For cones and barriers the inference script therefore replaces `H` with the median height implied by the ground distance (`Z_ground * h_px / f`) of the other cones or barriers seen so far at 4 to 25 m: earlier frames and the rest of the current frame, never the object itself. It needs three such samples. Until then the prior keeps its value with a 50 percent spread, so the estimate follows the ground distance. `--no-calibrate` turns it off.
 - **Distance is depth along the optical axis**, the same quantity nuScenes ground truth gives.
 - **Camera for arbitrary images.** Without calibration the code assumes a 70 degree horizontal field of view, 1.5 m camera height and zero pitch. Distances on uncalibrated footage are therefore rough. Change them with `--hfov`, `--camera-height` and `--pitch`.
 
@@ -58,7 +59,7 @@ mAP on held-out images, 640 px. The `all` row on ROADWork is the mean over the s
 
 ### Distance error with ground truth boxes (nuScenes mini)
 
-Relative error against nuScenes depth, per range bin. Cone is scored against box center depth, barrier against its nearest face. The 95 percent interval is a bootstrap over physical objects, not frames, because a cone seen in 20 frames is one sample. Bins marked thin have under 10 objects. `size` is the size prior alone, `ground_calib` uses the calibrated camera height and pitch, `fused_calib` combines them. On cones the fused estimate is worse than `ground_calib` from 10 m on, because the size prior is biased high in these scenes and gets too much weight. On barriers, where the prior is closer, fusion is best or close to best.
+Relative error against nuScenes depth, per range bin. Cone is scored against box center depth, barrier against its nearest face. The 95 percent interval is a bootstrap over physical objects, not frames, because a cone seen in 20 frames is one sample. Bins marked thin have under 10 objects. `size` is the size prior alone, `ground_calib` uses the calibrated camera height and pitch, `fused_calib` combines them. `size_adaptive`, `fused_adaptive` and `fused_online` use the adaptive size prior from the Method section. `fused_adaptive` calibrates from the whole scene, including later frames, so it is not causal. `fused_online` only uses frames up to the current one, as the inference script does, so it is the number to read. With the fixed prior, `fused_calib` is worse than `ground_calib` for cones from 10 m on, because the prior is 30 to 60 percent too high for these boxes. `fused_online` removes most of that: for cones the median error is under 8 percent up to 30 m and 12 percent beyond, against 28 percent for ground only.
 
 <!-- BEGIN distance_gt -->
 | class | range_m | estimator | boxes | objects | median_abs_err_pct | 95% CI | bias_pct |
@@ -66,63 +67,103 @@ Relative error against nuScenes depth, per range bin. Cone is scored against box
 | cone | 0-10 | size | 24 | 10 | 31.2 | 24.8 to 37.6 | 31.2 |
 | cone | 0-10 | ground_calib | 26 | 12 | 3.6 | 2.2 to 5.0 | -3.4 |
 | cone | 0-10 | fused_calib | 26 | 12 | 3.2 | 2.4 to 4.3 | -0.8 |
-| cone | 10-20 | size | 117 | 48 | 41.6 | 39.0 to 45.8 | 41.6 |
-| cone | 10-20 | ground_calib | 131 | 49 | 5.9 | 4.4 to 8.0 | 2.0 |
-| cone | 10-20 | fused_calib | 131 | 49 | 15.3 | 12.6 to 18.3 | 14.2 |
-| cone | 20-30 | size | 152 | 46 | 39.9 | 36.4 to 44.7 | 39.9 |
-| cone | 20-30 | ground_calib | 156 | 46 | 9.7 | 8.0 to 12.3 | 3.6 |
-| cone | 20-30 | fused_calib | 156 | 46 | 24.8 | 20.7 to 30.4 | 24.8 |
-| cone | 30+ | size | 125 | 39 | 38.9 | 34.8 to 44.4 | 38.9 |
-| cone | 30+ | ground_calib | 125 | 39 | 27.6 | 18.8 to 42.3 | 25.7 |
-| cone | 30+ | fused_calib | 127 | 39 | 35.7 | 30.8 to 39.3 | 35.7 |
-| barrier | 0-10 (thin) | size | 10 | 6 | 18.6 | 16.9 to 20.2 | -18.6 |
+| cone | 0-10 | fused_adaptive | 26 | 12 | 3.7 | 1.4 to 5.9 | -3.7 |
+| cone | 0-10 | fused_online | 26 | 12 | 4.0 | 1.5 to 7.4 | -1.7 |
+| cone | 10-20 | size | 117 | 48 | 41.6 | 39.4 to 45.8 | 41.6 |
+| cone | 10-20 | ground_calib | 131 | 49 | 5.9 | 4.3 to 8.0 | 2.0 |
+| cone | 10-20 | fused_calib | 131 | 49 | 15.3 | 12.4 to 18.3 | 14.2 |
+| cone | 10-20 | fused_adaptive | 131 | 49 | 4.4 | 3.3 to 5.2 | 2.5 |
+| cone | 10-20 | fused_online | 131 | 49 | 5.3 | 3.7 to 7.4 | 3.0 |
+| cone | 20-30 | size | 152 | 46 | 39.9 | 36.4 to 45.4 | 39.9 |
+| cone | 20-30 | ground_calib | 156 | 46 | 9.7 | 7.8 to 12.3 | 3.6 |
+| cone | 20-30 | fused_calib | 156 | 46 | 24.8 | 20.8 to 30.2 | 24.8 |
+| cone | 20-30 | fused_adaptive | 156 | 46 | 5.4 | 3.8 to 6.5 | 2.8 |
+| cone | 20-30 | fused_online | 156 | 46 | 7.8 | 5.9 to 9.6 | 4.2 |
+| cone | 30+ | size | 125 | 39 | 38.9 | 34.8 to 44.1 | 38.9 |
+| cone | 30+ | ground_calib | 125 | 39 | 27.6 | 18.8 to 42.0 | 25.7 |
+| cone | 30+ | fused_calib | 127 | 39 | 35.7 | 31.0 to 39.6 | 35.7 |
+| cone | 30+ | fused_adaptive | 127 | 39 | 5.5 | 3.2 to 6.4 | 2.5 |
+| cone | 30+ | fused_online | 127 | 39 | 12.3 | 7.8 to 21.1 | 7.9 |
+| barrier | 0-10 (thin) | size | 10 | 6 | 18.6 | 16.9 to 20.4 | -18.6 |
 | barrier | 0-10 (thin) | ground_calib | 15 | 9 | 2.4 | 1.7 to 3.0 | 0.5 |
 | barrier | 0-10 (thin) | fused_calib | 15 | 9 | 2.6 | 2.1 to 3.7 | -2.5 |
-| barrier | 10-20 | size | 40 | 22 | 16.5 | 15.5 to 17.7 | -16.5 |
+| barrier | 0-10 (thin) | fused_adaptive | 15 | 9 | 2.1 | 1.5 to 3.1 | 0.5 |
+| barrier | 0-10 (thin) | fused_online | 15 | 9 | 2.1 | 1.5 to 3.0 | 0.5 |
+| barrier | 10-20 | size | 40 | 22 | 16.5 | 15.1 to 17.7 | -16.5 |
 | barrier | 10-20 | ground_calib | 52 | 27 | 12.4 | 3.9 to 18.0 | 12.4 |
-| barrier | 10-20 | fused_calib | 52 | 27 | 5.4 | 4.1 to 9.2 | -3.6 |
-| barrier | 20-30 | size | 34 | 19 | 14.5 | 11.4 to 17.8 | -14.5 |
-| barrier | 20-30 | ground_calib | 34 | 19 | 43.8 | 5.7 to 79.0 | 43.8 |
+| barrier | 10-20 | fused_calib | 52 | 27 | 5.4 | 4.0 to 9.2 | -3.6 |
+| barrier | 10-20 | fused_adaptive | 52 | 27 | 6.6 | 5.2 to 8.5 | 6.6 |
+| barrier | 10-20 | fused_online | 52 | 27 | 4.4 | 3.0 to 7.0 | 4.4 |
+| barrier | 20-30 | size | 34 | 19 | 14.5 | 11.4 to 17.5 | -14.5 |
+| barrier | 20-30 | ground_calib | 34 | 19 | 43.8 | 5.7 to 76.5 | 43.8 |
 | barrier | 20-30 | fused_calib | 34 | 19 | 9.6 | 7.1 to 13.1 | -9.6 |
-| barrier | 30+ | size | 243 | 25 | 12.0 | 2.9 to 18.5 | -12.0 |
-| barrier | 30+ | ground_calib | 246 | 26 | 18.8 | 4.7 to 23.0 | -5.0 |
-| barrier | 30+ | fused_calib | 246 | 26 | 12.3 | 1.5 to 15.5 | -12.3 |
+| barrier | 20-30 | fused_adaptive | 34 | 19 | 9.2 | 5.0 to 13.6 | 9.2 |
+| barrier | 20-30 | fused_online | 34 | 19 | 6.1 | 1.4 to 10.0 | 6.1 |
+| barrier | 30+ | size | 243 | 25 | 12.0 | 1.9 to 19.6 | -12.0 |
+| barrier | 30+ | ground_calib | 246 | 26 | 18.8 | 4.8 to 23.2 | -5.0 |
+| barrier | 30+ | fused_calib | 246 | 26 | 12.3 | 2.2 to 14.6 | -12.3 |
+| barrier | 30+ | fused_adaptive | 246 | 26 | 11.1 | 1.3 to 17.1 | -1.4 |
+| barrier | 30+ | fused_online | 246 | 26 | 8.8 | 1.3 to 16.8 | -1.5 |
 <!-- END distance_gt -->
 
 ### Distance error with detector boxes (nuScenes mini)
 
-Same table, with the box coming from the detector and matched to a ground truth box at IoU 0.5 and the same class. Recall of that match:
+Same table, with the box coming from the detector (640 px, confidence 0.25) and matched to a ground truth box of the same class at IoU 0.3. The nuScenes box is the projection of a 3D cuboid and is looser than the object, so the usual 0.5 rejects correct detections: cone recall is 0.385 at IoU 0.5 and 0.695 at 0.3. `visible_day` leaves out ground truth boxes that a closer car or pedestrian covers by 30 percent or more, and night scenes. Running the detector at 960 px raises cone recall at IoU 0.3 to 0.773 (0.796 visible_day) with similar ground distance errors, and leaves barrier recall unchanged. Recall of that match:
 
 <!-- BEGIN matching -->
-| class | gt_boxes | matched | recall |
-|---|---|---|---|
-| cone | 449 | 173 | 0.385 |
-| barrier | 351 | 8 | 0.023 |
+Matching at IoU 0.3, inference size 640 px.
+
+| class | subset | gt_boxes | matched | recall |
+|---|---|---|---|---|
+| cone | all | 449 | 312 | 0.695 |
+| cone | visible_day | 412 | 298 | 0.723 |
+| barrier | all | 351 | 14 | 0.04 |
+| barrier | visible_day | 235 | 14 | 0.06 |
 <!-- END matching -->
 
 <!-- BEGIN distance_detected -->
 | class | range_m | estimator | boxes | objects | median_abs_err_pct | 95% CI | bias_pct |
 |---|---|---|---|---|---|---|---|
 | cone | 0-10 (thin) | size | 22 | 9 | 49.8 | 48.3 to 54.8 | 49.8 |
-| cone | 0-10 (thin) | ground_calib | 22 | 9 | 3.1 | 2.3 to 3.7 | -0.9 |
-| cone | 0-10 (thin) | fused_calib | 22 | 9 | 4.7 | 3.2 to 7.4 | 4.7 |
-| cone | 10-20 | size | 82 | 38 | 50.8 | 49.5 to 52.2 | 50.8 |
-| cone | 10-20 | ground_calib | 83 | 38 | 7.8 | 4.9 to 10.4 | 6.3 |
-| cone | 10-20 | fused_calib | 83 | 38 | 21.5 | 17.4 to 24.7 | 21.1 |
-| cone | 20-30 | size | 47 | 25 | 50.5 | 49.4 to 55.3 | 50.5 |
-| cone | 20-30 | ground_calib | 47 | 25 | 8.9 | 5.7 to 17.3 | 7.9 |
-| cone | 20-30 | fused_calib | 47 | 25 | 32.0 | 28.2 to 35.7 | 32.0 |
-| cone | 30+ (thin) | size | 21 | 9 | 52.2 | 50.3 to 56.6 | 52.2 |
-| cone | 30+ (thin) | ground_calib | 21 | 9 | 17.7 | 7.3 to 21.6 | 6.0 |
-| cone | 30+ (thin) | fused_calib | 21 | 9 | 39.6 | 32.9 to 46.8 | 39.6 |
-| barrier | 0-10 (thin) | ground_calib | 1 | 1 | 0.7 |  | 0.7 |
-| barrier | 0-10 (thin) | fused_calib | 1 | 1 | 0.7 |  | 0.7 |
-| barrier | 10-20 (thin) | size | 3 | 2 | 15.5 |  | -15.5 |
-| barrier | 10-20 (thin) | ground_calib | 4 | 3 | 6.6 | 1.5 to 30.6 | 6.5 |
-| barrier | 10-20 (thin) | fused_calib | 4 | 3 | 1.5 | 1.1 to 23.7 | -1.5 |
+| cone | 0-10 | ground_calib | 23 | 10 | 3.0 | 2.3 to 3.7 | -1.4 |
+| cone | 0-10 | fused_calib | 23 | 10 | 4.1 | 2.9 to 7.4 | 4.1 |
+| cone | 0-10 | fused_adaptive | 23 | 10 | 2.6 | 1.1 to 3.0 | -0.6 |
+| cone | 0-10 | fused_online | 23 | 10 | 2.9 | 2.4 to 4.9 | 1.4 |
+| cone | 10-20 | size | 110 | 45 | 52.1 | 50.8 to 54.2 | 52.1 |
+| cone | 10-20 | ground_calib | 111 | 45 | 7.0 | 4.7 to 8.7 | 2.4 |
+| cone | 10-20 | fused_calib | 111 | 45 | 20.1 | 17.4 to 22.8 | 19.9 |
+| cone | 10-20 | fused_adaptive | 111 | 45 | 3.8 | 2.7 to 5.4 | 2.0 |
+| cone | 10-20 | fused_online | 111 | 45 | 6.4 | 4.9 to 8.6 | 5.0 |
+| cone | 20-30 | size | 123 | 42 | 58.6 | 55.4 to 60.5 | 58.6 |
+| cone | 20-30 | ground_calib | 125 | 42 | 7.4 | 5.6 to 10.1 | 4.2 |
+| cone | 20-30 | fused_calib | 125 | 42 | 31.4 | 29.7 to 36.8 | 31.4 |
+| cone | 20-30 | fused_adaptive | 125 | 42 | 6.2 | 4.3 to 7.9 | 5.3 |
+| cone | 20-30 | fused_online | 125 | 42 | 7.4 | 6.0 to 10.2 | 7.1 |
+| cone | 30+ | size | 51 | 19 | 59.4 | 53.8 to 76.2 | 59.4 |
+| cone | 30+ | ground_calib | 51 | 19 | 14.0 | 9.7 to 21.0 | 4.8 |
+| cone | 30+ | fused_calib | 51 | 19 | 42.2 | 39.6 to 48.3 | 42.2 |
+| cone | 30+ | fused_adaptive | 51 | 19 | 8.2 | 6.9 to 13.6 | 8.1 |
+| cone | 30+ | fused_online | 51 | 19 | 18.0 | 9.2 to 22.0 | 18.0 |
+| barrier | 0-10 (thin) | size | 1 | 1 | 24.0 |  | -24.0 |
+| barrier | 0-10 (thin) | ground_calib | 4 | 4 | 9.5 | 0.7 to 13.3 | -3.2 |
+| barrier | 0-10 (thin) | fused_calib | 4 | 4 | 4.0 | 0.7 to 13.3 | -3.9 |
+| barrier | 0-10 (thin) | fused_adaptive | 4 | 4 | 10.3 | 0.7 to 14.1 | -3.2 |
+| barrier | 0-10 (thin) | fused_online | 4 | 4 | 10.3 | 0.7 to 14.1 | -3.2 |
+| barrier | 10-20 (thin) | size | 5 | 4 | 22.1 | 15.5 to 34.1 | -22.1 |
+| barrier | 10-20 (thin) | ground_calib | 6 | 5 | 10.5 | 1.5 to 18.9 | 10.5 |
+| barrier | 10-20 (thin) | fused_calib | 6 | 5 | 5.7 | 1.3 to 23.7 | -5.7 |
+| barrier | 10-20 (thin) | fused_adaptive | 6 | 5 | 11.9 | 1.8 to 23.2 | 11.9 |
+| barrier | 10-20 (thin) | fused_online | 6 | 5 | 14.0 | 3.5 to 23.2 | 14.0 |
 | barrier | 20-30 (thin) | size | 2 | 1 | 25.3 |  | -25.3 |
 | barrier | 20-30 (thin) | ground_calib | 2 | 1 | 14.8 |  | 14.8 |
 | barrier | 20-30 (thin) | fused_calib | 2 | 1 | 19.2 |  | -19.2 |
+| barrier | 20-30 (thin) | fused_adaptive | 2 | 1 | 10.3 |  | 10.3 |
+| barrier | 20-30 (thin) | fused_online | 2 | 1 | 3.5 |  | 0.3 |
+| barrier | 30+ (thin) | size | 1 | 1 | 20.9 |  | -20.9 |
+| barrier | 30+ (thin) | ground_calib | 1 | 1 | 13.2 |  | 13.2 |
+| barrier | 30+ (thin) | fused_calib | 1 | 1 | 17.9 |  | -17.9 |
+| barrier | 30+ (thin) | fused_adaptive | 1 | 1 | 16.5 |  | 16.5 |
+| barrier | 30+ (thin) | fused_online | 1 | 1 | 4.4 |  | -4.4 |
 <!-- END distance_detected -->
 
 ### Geometry checks
@@ -250,9 +291,14 @@ OpenVINO INT8 is the best CPU option: 2.5x faster end to end than PyTorch, 3.3 M
 - Ground distance degrades with range because a fixed pitch error becomes a large relative error at small depression angles. It assumes a flat road.
 - Only 6 mini scenes contain cones or barriers, so far range bins rest on few objects. Thin bins are marked.
 - The detector is trained on road work imagery and evaluated for distance on nuScenes without fine tuning, so the matched recall is also a domain shift measurement.
-- Barriers are rarely matched on nuScenes with the detector boxes, so the barrier rows in the detector-box table rest on a handful of boxes.
+- Barriers are the weak class on nuScenes. Recall at IoU 0.3 is 0.04 (0.06 for visible daytime barriers) against 0.70 for cones, and the barrier distance rows rest on 14 boxes. The sheet below shows why: many ground truth barriers sit behind cars or pedestrians, some are night frames, far ones are single segments of a barrier line that the detector calls a drum, and for 160 of 235 visible daytime barriers no detection of any class overlaps the box. A larger inference size does not help. The 1,800 ROADWork training images do not cover this barrier type, so more training data is the fix, not a threshold.
+- The adaptive size prior needs three cones or barriers between 4 and 25 m, and its calibration inherits the flat road and mount assumptions of the ground estimate. On detector boxes beyond 30 m, `fused_online` (18 percent) is not better than ground only (14 percent) and the intervals overlap. The 50 percent spread used before calibration was chosen after seeing that the fixed prior reads about 50 percent high on these boxes, and everything was evaluated on 6 scenes.
 - The flow-based scale change does not follow ground truth on boxes this small (rank correlation near zero), so the flow code works but is not a usable time to collision signal here.
 - Not done: INT8 and TensorRT results, YOLO26s comparison (training was stopped for time), pruning, RAFT flow, stereo depth.
+
+![barrier sheet](docs/barrier_gallery.jpg)
+
+Green is nuScenes ground truth, red is the detector at confidence 0.05 and above, for 12 barriers spread over the scenes.
 
 ## Reproduce
 

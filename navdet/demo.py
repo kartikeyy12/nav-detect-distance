@@ -6,8 +6,16 @@ import numpy as np
 from PIL import Image
 
 from navdet.geometry.bev import ground_position, render_bev_panel
+from navdet.geometry.calibrate import HeightCalibrator
 from navdet.geometry.camera import Camera
-from navdet.infer import CLASS_COLORS, CLASS_LABELS, DEFAULT_WEIGHTS, load_priors, process_frame
+from navdet.infer import (
+    CLASS_COLORS,
+    CLASS_LABELS,
+    DEFAULT_WEIGHTS,
+    GROUND_CLASSES,
+    load_priors,
+    process_frame,
+)
 
 DATAROOT = Path.home() / "data" / "nuscenes"
 DOCS_DIR = Path(__file__).resolve().parents[1] / "docs"
@@ -28,12 +36,14 @@ def bev_items(records, camera):
     return items
 
 
-def compose(model, path, camera, priors, confidence):
+def compose(model, path, camera, priors, confidence, calibrator=None):
     frame = cv2.imread(str(path))
     factor = FRAME_WIDTH_PX / frame.shape[1]
     frame = cv2.resize(frame, (FRAME_WIDTH_PX, round(frame.shape[0] * factor)))
     scaled = camera.scaled(factor)
-    annotated, records = process_frame(model, frame, scaled, priors, confidence, device=0)
+    annotated, records = process_frame(
+        model, frame, scaled, priors, confidence, device=0, calibrator=calibrator
+    )
     panel = render_bev_panel(bev_items(records, scaled), BEV_WIDTH_PX, annotated.shape[0])
     legend = " ".join(f"{CLASS_LABELS[c]}" for c in sorted(CLASS_COLORS))
     cv2.putText(panel, legend, (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1)
@@ -55,13 +65,16 @@ def main():
     nusc = NuScenes(version="v1.0-mini", dataroot=str(DATAROOT), verbose=False)
     scene = next(s for s in nusc.scene if s["name"] == args.scene)
     model, priors = YOLO(args.weights), load_priors()
+    calibrator = HeightCalibrator(GROUND_CLASSES)
     token, frames = scene["first_sample_token"], []
     while token and len(frames) < args.start + args.frames:
         sample = nusc.get("sample", token)
         record = nusc.get("sample_data", sample["data"]["CAM_FRONT"])
         calibration = nusc.get("calibrated_sensor", record["calibrated_sensor_token"])
         path = DATAROOT / record["filename"]
-        frames.append(compose(model, path, Camera.from_nuscenes(calibration), priors, args.conf))
+        frames.append(
+            compose(model, path, Camera.from_nuscenes(calibration), priors, args.conf, calibrator)
+        )
         token = sample["next"]
     frames = frames[args.start :]
     DOCS_DIR.mkdir(exist_ok=True)

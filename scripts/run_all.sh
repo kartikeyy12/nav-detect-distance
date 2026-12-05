@@ -17,7 +17,7 @@ if [ -z "$SKIP_BENCH" ]; then
   step python -m navdet.optimize.benchmark --weights weights/yolo26n_navdet.pt
 fi
 step python -m navdet.geometry.evaluate_distance --boxes gt
-step python -m navdet.geometry.evaluate_distance --boxes detected --weights weights/yolo26n_navdet.pt
+step python -m navdet.geometry.evaluate_distance --boxes detected --match-iou 0.3 --weights weights/yolo26n_navdet.pt
 step python -m navdet.demo --weights weights/yolo26n_navdet.pt
 step python -m navdet.geometry.bev
 step python -m navdet.geometry.epipolar

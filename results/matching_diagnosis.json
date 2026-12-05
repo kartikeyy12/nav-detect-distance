@@ -1,0 +1,294 @@
+{
+  "imgsz640": {
+    "cone": {
+      "all": {
+        "gt_boxes": 449,
+        "iou0.5_conf0.05": 0.414,
+        "iou0.3_conf0.05": 0.817,
+        "iou0.1_conf0.05": 0.866,
+        "inside_conf0.05": 0.851,
+        "iou0.5_conf0.1": 0.405,
+        "iou0.3_conf0.1": 0.782,
+        "iou0.1_conf0.1": 0.824,
+        "inside_conf0.1": 0.813,
+        "iou0.5_conf0.25": 0.385,
+        "iou0.3_conf0.25": 0.699,
+        "iou0.1_conf0.25": 0.742,
+        "inside_conf0.25": 0.731,
+        "what_overlaps_missed_boxes": {
+          "vertical_panel": 4,
+          "none": 73,
+          "drum": 5,
+          "tubular_marker": 5,
+          "cone": 188,
+          "barrier": 1
+        }
+      },
+      "visible_day": {
+        "gt_boxes": 412,
+        "iou0.5_conf0.05": 0.417,
+        "iou0.3_conf0.05": 0.84,
+        "iou0.1_conf0.05": 0.891,
+        "inside_conf0.05": 0.874,
+        "iou0.5_conf0.1": 0.413,
+        "iou0.3_conf0.1": 0.811,
+        "iou0.1_conf0.1": 0.854,
+        "inside_conf0.1": 0.842,
+        "iou0.5_conf0.25": 0.393,
+        "iou0.3_conf0.25": 0.726,
+        "iou0.1_conf0.25": 0.772,
+        "inside_conf0.25": 0.76,
+        "what_overlaps_missed_boxes": {
+          "vertical_panel": 3,
+          "none": 58,
+          "drum": 5,
+          "tubular_marker": 4,
+          "cone": 179,
+          "barrier": 1
+        }
+      }
+    },
+    "barrier": {
+      "all": {
+        "gt_boxes": 351,
+        "iou0.5_conf0.05": 0.057,
+        "iou0.3_conf0.05": 0.108,
+        "iou0.1_conf0.05": 0.217,
+        "inside_conf0.05": 0.06,
+        "iou0.5_conf0.1": 0.048,
+        "iou0.3_conf0.1": 0.091,
+        "iou0.1_conf0.1": 0.171,
+        "inside_conf0.1": 0.048,
+        "iou0.5_conf0.25": 0.026,
+        "iou0.3_conf0.25": 0.051,
+        "iou0.1_conf0.25": 0.117,
+        "inside_conf0.25": 0.02,
+        "what_overlaps_missed_boxes": {
+          "vertical_panel": 7,
+          "none": 268,
+          "barrier": 25,
+          "fence": 10,
+          "drum": 26,
+          "cone": 6
+        }
+      },
+      "visible_day": {
+        "gt_boxes": 235,
+        "iou0.5_conf0.05": 0.081,
+        "iou0.3_conf0.05": 0.149,
+        "iou0.1_conf0.05": 0.285,
+        "inside_conf0.05": 0.072,
+        "iou0.5_conf0.1": 0.068,
+        "iou0.3_conf0.1": 0.128,
+        "iou0.1_conf0.1": 0.234,
+        "inside_conf0.1": 0.064,
+        "iou0.5_conf0.25": 0.038,
+        "iou0.3_conf0.25": 0.077,
+        "iou0.1_conf0.25": 0.174,
+        "inside_conf0.25": 0.03,
+        "what_overlaps_missed_boxes": {
+          "vertical_panel": 7,
+          "none": 161,
+          "barrier": 22,
+          "fence": 8,
+          "drum": 26,
+          "cone": 2
+        }
+      }
+    }
+  },
+  "imgsz800": {
+    "cone": {
+      "all": {
+        "gt_boxes": 449,
+        "iou0.5_conf0.05": 0.445,
+        "iou0.3_conf0.05": 0.802,
+        "iou0.1_conf0.05": 0.849,
+        "inside_conf0.05": 0.84,
+        "iou0.5_conf0.1": 0.443,
+        "iou0.3_conf0.1": 0.777,
+        "iou0.1_conf0.1": 0.813,
+        "inside_conf0.1": 0.8,
+        "iou0.5_conf0.25": 0.421,
+        "iou0.3_conf0.25": 0.688,
+        "iou0.1_conf0.25": 0.713,
+        "inside_conf0.25": 0.704,
+        "what_overlaps_missed_boxes": {
+          "vertical_panel": 2,
+          "none": 81,
+          "cone": 169,
+          "tubular_marker": 3,
+          "barrier": 2,
+          "drum": 3
+        }
+      },
+      "visible_day": {
+        "gt_boxes": 412,
+        "iou0.5_conf0.05": 0.454,
+        "iou0.3_conf0.05": 0.825,
+        "iou0.1_conf0.05": 0.874,
+        "inside_conf0.05": 0.864,
+        "iou0.5_conf0.1": 0.451,
+        "iou0.3_conf0.1": 0.799,
+        "iou0.1_conf0.1": 0.835,
+        "inside_conf0.1": 0.82,
+        "iou0.5_conf0.25": 0.43,
+        "iou0.3_conf0.25": 0.709,
+        "iou0.1_conf0.25": 0.735,
+        "inside_conf0.25": 0.726,
+        "what_overlaps_missed_boxes": {
+          "vertical_panel": 2,
+          "none": 65,
+          "cone": 161,
+          "tubular_marker": 2,
+          "barrier": 2,
+          "drum": 3
+        }
+      }
+    },
+    "barrier": {
+      "all": {
+        "gt_boxes": 351,
+        "iou0.5_conf0.05": 0.08,
+        "iou0.3_conf0.05": 0.125,
+        "iou0.1_conf0.05": 0.248,
+        "inside_conf0.05": 0.071,
+        "iou0.5_conf0.1": 0.051,
+        "iou0.3_conf0.1": 0.083,
+        "iou0.1_conf0.1": 0.182,
+        "inside_conf0.1": 0.037,
+        "iou0.5_conf0.25": 0.031,
+        "iou0.3_conf0.25": 0.057,
+        "iou0.1_conf0.25": 0.134,
+        "inside_conf0.25": 0.02,
+        "what_overlaps_missed_boxes": {
+          "none": 270,
+          "vertical_panel": 3,
+          "barrier": 27,
+          "fence": 8,
+          "tubular_marker": 27,
+          "cone": 5
+        }
+      },
+      "visible_day": {
+        "gt_boxes": 235,
+        "iou0.5_conf0.05": 0.111,
+        "iou0.3_conf0.05": 0.179,
+        "iou0.1_conf0.05": 0.345,
+        "inside_conf0.05": 0.085,
+        "iou0.5_conf0.1": 0.072,
+        "iou0.3_conf0.1": 0.115,
+        "iou0.1_conf0.1": 0.255,
+        "inside_conf0.1": 0.047,
+        "iou0.5_conf0.25": 0.047,
+        "iou0.3_conf0.25": 0.081,
+        "iou0.1_conf0.25": 0.191,
+        "inside_conf0.25": 0.03,
+        "what_overlaps_missed_boxes": {
+          "none": 157,
+          "vertical_panel": 3,
+          "barrier": 25,
+          "fence": 7,
+          "tubular_marker": 27,
+          "cone": 5
+        }
+      }
+    }
+  },
+  "imgsz960": {
+    "cone": {
+      "all": {
+        "gt_boxes": 449,
+        "iou0.5_conf0.05": 0.419,
+        "iou0.3_conf0.05": 0.855,
+        "iou0.1_conf0.05": 0.9,
+        "inside_conf0.05": 0.898,
+        "iou0.5_conf0.1": 0.416,
+        "iou0.3_conf0.1": 0.837,
+        "iou0.1_conf0.1": 0.884,
+        "inside_conf0.1": 0.878,
+        "iou0.5_conf0.25": 0.41,
+        "iou0.3_conf0.25": 0.773,
+        "iou0.1_conf0.25": 0.802,
+        "inside_conf0.25": 0.795,
+        "what_overlaps_missed_boxes": {
+          "cone": 197,
+          "vertical_panel": 1,
+          "none": 59,
+          "tubular_marker": 3,
+          "barrier": 2,
+          "drum": 3
+        }
+      },
+      "visible_day": {
+        "gt_boxes": 412,
+        "iou0.5_conf0.05": 0.427,
+        "iou0.3_conf0.05": 0.869,
+        "iou0.1_conf0.05": 0.917,
+        "inside_conf0.05": 0.915,
+        "iou0.5_conf0.1": 0.425,
+        "iou0.3_conf0.1": 0.854,
+        "iou0.1_conf0.1": 0.905,
+        "inside_conf0.1": 0.898,
+        "iou0.5_conf0.25": 0.42,
+        "iou0.3_conf0.25": 0.796,
+        "iou0.1_conf0.25": 0.828,
+        "inside_conf0.25": 0.82,
+        "what_overlaps_missed_boxes": {
+          "cone": 182,
+          "vertical_panel": 1,
+          "none": 49,
+          "tubular_marker": 2,
+          "barrier": 2,
+          "drum": 3
+        }
+      }
+    },
+    "barrier": {
+      "all": {
+        "gt_boxes": 351,
+        "iou0.5_conf0.05": 0.046,
+        "iou0.3_conf0.05": 0.1,
+        "iou0.1_conf0.05": 0.194,
+        "inside_conf0.05": 0.04,
+        "iou0.5_conf0.1": 0.031,
+        "iou0.3_conf0.1": 0.071,
+        "iou0.1_conf0.1": 0.154,
+        "inside_conf0.1": 0.023,
+        "iou0.5_conf0.25": 0.02,
+        "iou0.3_conf0.25": 0.051,
+        "iou0.1_conf0.25": 0.117,
+        "inside_conf0.25": 0.011,
+        "what_overlaps_missed_boxes": {
+          "none": 273,
+          "vertical_panel": 7,
+          "barrier": 28,
+          "fence": 5,
+          "tubular_marker": 31
+        }
+      },
+      "visible_day": {
+        "gt_boxes": 235,
+        "iou0.5_conf0.05": 0.068,
+        "iou0.3_conf0.05": 0.145,
+        "iou0.1_conf0.05": 0.268,
+        "inside_conf0.05": 0.055,
+        "iou0.5_conf0.1": 0.047,
+        "iou0.3_conf0.1": 0.102,
+        "iou0.1_conf0.1": 0.217,
+        "inside_conf0.1": 0.034,
+        "iou0.5_conf0.25": 0.03,
+        "iou0.3_conf0.25": 0.072,
+        "iou0.1_conf0.25": 0.166,
+        "inside_conf0.25": 0.017,
+        "what_overlaps_missed_boxes": {
+          "none": 160,
+          "vertical_panel": 7,
+          "barrier": 27,
+          "fence": 3,
+          "tubular_marker": 31
+        }
+      }
+    }
+  }
+}

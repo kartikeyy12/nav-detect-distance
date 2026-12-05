@@ -89,3 +89,12 @@ def test_summarize_counts_objects_and_flags_thin_bins():
     assert size_row["boxes"] == count and size_row["objects"] == 4 and size_row["thin"]
     assert size_row["median_abs_err_pct"] == pytest.approx(10.0, abs=0.1)
     assert (table["estimator"] != "ground_calib").all()
+
+
+def test_visible_in_day_uses_occlusion_and_night_flags():
+    from navdet.geometry.evaluate_distance import visible_in_day
+
+    assert visible_in_day({"occlusion": 0.1, "night": False})
+    assert not visible_in_day({"occlusion": 0.5, "night": False})
+    assert not visible_in_day({"occlusion": 0.0, "night": True})
+    assert visible_in_day({})

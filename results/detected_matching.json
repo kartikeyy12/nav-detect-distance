@@ -1,12 +1,30 @@
 {
   "cone": {
-    "gt_boxes": 449,
-    "matched": 173,
-    "recall": 0.385
+    "match_iou": 0.3,
+    "imgsz": 640,
+    "all": {
+      "gt_boxes": 449,
+      "matched": 312,
+      "recall": 0.695
+    },
+    "visible_day": {
+      "gt_boxes": 412,
+      "matched": 298,
+      "recall": 0.723
+    }
   },
   "barrier": {
-    "gt_boxes": 351,
-    "matched": 8,
-    "recall": 0.023
+    "match_iou": 0.3,
+    "imgsz": 640,
+    "all": {
+      "gt_boxes": 351,
+      "matched": 14,
+      "recall": 0.04
+    },
+    "visible_day": {
+      "gt_boxes": 235,
+      "matched": 14,
+      "recall": 0.06
+    }
   }
 }

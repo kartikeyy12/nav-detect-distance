@@ -92,7 +92,9 @@ def section_distance(name):
         return MISSING
     cone = (table["class"] == "cone") & (table["gt"] == "depth_center_m")
     barrier = (table["class"] == "barrier") & (table["gt"] == "depth_near_face_m")
-    main = table[(cone | barrier) & (table["estimator"] != "ground_fit")].copy()
+    main = table[
+        (cone | barrier) & ~table["estimator"].isin(["ground_fit", "size_adaptive"])
+    ].copy()
     main["95% CI"] = main["ci95_low_pct"].astype(str) + " to " + main["ci95_high_pct"].astype(str)
     main["range_m"] = main["range_m"] + main["thin"].map({True: " (thin)", False: ""})
     columns = [
@@ -128,8 +130,16 @@ def section_matching():
     summary = read_json("detected_matching.json")
     if summary is None:
         return ""
-    frame = pd.DataFrame.from_dict(summary, orient="index").reset_index(names="class")
-    return markdown_table(frame)
+    rows = []
+    for name, entry in summary.items():
+        for subset in ("all", "visible_day"):
+            if subset in entry:
+                rows.append({"class": name, "subset": subset, **entry[subset]})
+    settings = next(iter(summary.values()))
+    note = (
+        f"Matching at IoU {settings.get('match_iou')}, inference size {settings.get('imgsz')} px."
+    )
+    return note + "\n\n" + markdown_table(pd.DataFrame(rows))
 
 
 def section_benchmark():

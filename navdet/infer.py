@@ -6,6 +6,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from navdet.geometry.calibrate import (
+    HeightCalibrator,
+    implied_height_m,
+    usable_for_calibration,
+)
 from navdet.geometry.camera import DEFAULT_CAMERA_HEIGHT_M, DEFAULT_HFOV_DEG, Camera
 from navdet.geometry.distance import bottom_is_usable, ground_depth_m, size_depth_m
 from navdet.geometry.fusion import fuse_log, ground_variance, size_variance
@@ -92,23 +97,53 @@ def draw_detection(frame, box, class_id, text):
     )
 
 
-def process_frame(model, frame, camera, priors, confidence, imgsz=640, device=None):
+def process_frame(
+    model, frame, camera, priors, confidence, imgsz=640, device=None, calibrator=None
+):
     options = {} if device is None else {"device": device}
     result = model.predict(
         frame, conf=confidence, imgsz=imgsz, classes=list(CLASS_LABELS), verbose=False, **options
     )[0]
     height_px, width_px = frame.shape[:2]
+    detections = [
+        (int(class_id), score, box)
+        for class_id, score, box in zip(
+            result.boxes.cls.tolist(),
+            result.boxes.conf.tolist(),
+            result.boxes.xyxy.tolist(),
+            strict=True,
+        )
+    ]
+    size = (width_px, height_px)
+    samples = [None] * len(detections)
+    if calibrator is not None:
+        for index, (class_id, _, box) in enumerate(detections):
+            ground_m = estimate_depth(class_id, box, size, camera, priors)["ground_m"]
+            if class_id in GROUND_CLASSES and usable_for_calibration(ground_m, box[1], EDGE_PX):
+                samples[index] = implied_height_m(ground_m, box[3] - box[1], camera.focal_px)
     annotated, records = frame.copy(), []
-    for class_id, score, box in zip(
-        result.boxes.cls.tolist(),
-        result.boxes.conf.tolist(),
-        result.boxes.xyxy.tolist(),
-        strict=True,
-    ):
-        class_id = int(class_id)
-        estimate = estimate_depth(class_id, box, (width_px, height_px), camera, priors)
+    for index, (class_id, score, box) in enumerate(detections):
+        active = priors
+        if calibrator is not None and class_id in GROUND_CLASSES:
+            others = [
+                h
+                for j, h in enumerate(samples)
+                if j != index and h is not None and detections[j][0] == class_id
+            ]
+            active = {**priors, class_id: calibrator.prior(class_id, priors[class_id], others)}
+        estimate = estimate_depth(class_id, box, size, camera, active)
         draw_detection(annotated, box, class_id, label_text(class_id, estimate["depth_m"]))
         records.append({"class_id": class_id, "confidence": score, "box": box, **estimate})
+    if calibrator is not None:
+        for class_id in GROUND_CLASSES:
+            calibrator.add(
+                class_id,
+                [
+                    h
+                    for (c, _, _), h in zip(detections, samples, strict=True)
+                    if c == class_id and h
+                ],
+            )
     return annotated, records
 
 
@@ -121,17 +156,19 @@ def source_files(source):
     return [path]
 
 
-def run_image(model, path, out_dir, args, priors):
+def run_image(model, path, out_dir, args, priors, calibrator=None):
     frame = cv2.imread(str(path))
     camera = Camera.from_fov(
         frame.shape[1], frame.shape[0], args.hfov, args.camera_height, args.pitch
     )
-    annotated, records = process_frame(model, frame, camera, priors, args.conf, device=args.device)
+    annotated, records = process_frame(
+        model, frame, camera, priors, args.conf, args.imgsz, args.device, calibrator
+    )
     cv2.imwrite(str(out_dir / f"{path.stem}_annotated.jpg"), annotated)
     return [{"source": path.name, "frame": 0, **r} for r in records]
 
 
-def run_video(model, path, out_dir, args, priors):
+def run_video(model, path, out_dir, args, priors, calibrator=None):
     capture = cv2.VideoCapture(str(path))
     fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
     width_px = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -149,7 +186,7 @@ def run_video(model, path, out_dir, args, priors):
         if not ok:
             break
         annotated, records = process_frame(
-            model, frame, camera, priors, args.conf, device=args.device
+            model, frame, camera, priors, args.conf, args.imgsz, args.device, calibrator
         )
         writer.write(annotated)
         rows += [{"source": path.name, "frame": index, **r} for r in records]
@@ -168,6 +205,8 @@ def main():
     parser.add_argument("--hfov", type=float, default=DEFAULT_HFOV_DEG)
     parser.add_argument("--camera-height", type=float, default=DEFAULT_CAMERA_HEIGHT_M)
     parser.add_argument("--pitch", type=float, default=0.0)
+    parser.add_argument("--imgsz", type=int, default=640)
+    parser.add_argument("--no-calibrate", action="store_true")
     parser.add_argument("--device", default=None)
     args = parser.parse_args()
 
@@ -180,7 +219,8 @@ def main():
     rows = []
     for path in source_files(args.source):
         runner = run_video if path.suffix.lower() in VIDEO_SUFFIXES else run_image
-        rows += runner(model, path, out_dir, args, priors)
+        calibrator = None if args.no_calibrate else HeightCalibrator(GROUND_CLASSES)
+        rows += runner(model, path, out_dir, args, priors, calibrator)
     with open(out_dir / "detections.csv", "w", newline="") as file:
         writer = csv.DictWriter(
             file,

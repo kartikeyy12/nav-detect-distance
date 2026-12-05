@@ -7,6 +7,12 @@ import numpy as np
 import pandas as pd
 
 from navdet.geometry.bev import scene_cameras
+from navdet.geometry.calibrate import (
+    CALIBRATION_RANGE_M,
+    MIN_SAMPLES,
+    implied_height_m,
+    pooled_height,
+)
 from navdet.geometry.distance import ground_depth_m, size_depth_m
 from navdet.geometry.fusion import fuse_log, ground_variance, size_variance
 from navdet.geometry.ground import fit_ground_plane
@@ -20,10 +26,19 @@ MIN_HEIGHT_PX = 20
 BIN_EDGES_M = [0, 10, 20, 30, 1000]
 BIN_LABELS = ["0-10", "10-20", "20-30", "30+"]
 THIN_OBJECTS = 10
-ESTIMATORS = ["size", "ground_calib", "fused_calib", "ground_fit"]
+ESTIMATORS = [
+    "size",
+    "ground_calib",
+    "fused_calib",
+    "size_adaptive",
+    "fused_adaptive",
+    "fused_online",
+    "ground_fit",
+]
 GT_COLUMNS = ["depth_center_m", "depth_near_face_m"]
 CLASS_IDS = {"cone": 0, "barrier": 1}
 MATCH_IOU = 0.5
+MAX_OCCLUSION = 0.3
 EDGE_PX = 2
 
 
@@ -79,6 +94,51 @@ def estimate_row(row, camera, fit, priors):
     }
 
 
+def frame_timestamp(image):
+    return int(Path(image).stem.rsplit("__", 1)[-1])
+
+
+def adaptive_depths(row, prior, camera):
+    size_m = np.nan
+    if not row["truncated"]:
+        size_m = size_depth_m(row["focal_px"], prior["median_m"], row["height_px"])
+    size_var = size_variance(prior["relative_std"], row["height_px"])
+    ground_var = np.nan
+    if not np.isnan(row["ground_calib"]):
+        ground_var = ground_variance(row["ground_calib"], row["focal_px"], camera.height_m)
+    return size_m, fuse_log(size_m, size_var, row["ground_calib"], ground_var)
+
+
+def adaptive_estimates(frame, cameras, priors):
+    ground = frame["ground_calib"]
+    low, high = CALIBRATION_RANGE_M
+    usable = ground.between(low, high) & ~frame["truncated"].astype(bool)
+    implied = implied_height_m(ground, frame["height_px"], frame["focal_px"])
+    pool = frame[usable].assign(
+        implied=implied[usable], time=frame.loc[usable, "image"].map(frame_timestamp)
+    )
+    groups = {key: group for key, group in pool.groupby(["scene", "class"])}
+    results = []
+    for _, row in frame.iterrows():
+        base = priors[row["class"]]
+        camera = cameras[row["scene"]]
+        group = groups.get((row["scene"], row["class"]))
+        scene_heights, online_heights = [], []
+        if group is not None:
+            others = group[group["instance_token"] != row["instance_token"]]
+            scene_heights = others.groupby("instance_token")["implied"].median()
+            earlier = others[others["time"] <= frame_timestamp(row["image"])]
+            online_heights = earlier.groupby("instance_token")["implied"].median()
+        size_m, fused_m = adaptive_depths(
+            row, pooled_height(scene_heights, base, MIN_SAMPLES), camera
+        )
+        _, online_m = adaptive_depths(row, pooled_height(online_heights, base, MIN_SAMPLES), camera)
+        results.append(
+            {"size_adaptive": size_m, "fused_adaptive": fused_m, "fused_online": online_m}
+        )
+    return pd.DataFrame(results, index=frame.index)
+
+
 def bootstrap_ci(instances, errors, rng, resamples=1000):
     groups = [g.abs().to_numpy() for _, g in errors.groupby(instances)]
     if len(groups) < 3:
@@ -98,6 +158,8 @@ def summarize(frame, rng):
             bins = pd.cut(subset[gt_column], BIN_EDGES_M, right=False, labels=BIN_LABELS)
             for label in BIN_LABELS:
                 for estimator in ESTIMATORS:
+                    if estimator not in subset.columns:
+                        continue
                     part = subset[(bins == label) & subset[estimator].notna()]
                     if part.empty:
                         continue
@@ -178,14 +240,23 @@ def detected_geometry(box, width_px, height_px):
     }
 
 
-def detected_rows(rows, weights, confidence):
+def visible_in_day(row):
+    return row.get("occlusion", 0.0) < MAX_OCCLUSION and not row.get("night", False)
+
+
+def recall_entry(hit, total):
+    return {"gt_boxes": total, "matched": hit, "recall": round(hit / total, 3)}
+
+
+def detected_rows(rows, weights, confidence, min_iou=MATCH_IOU, imgsz=640):
     from ultralytics import YOLO
 
     model = YOLO(weights)
-    matched, totals = [], {"cone": [0, 0], "barrier": [0, 0]}
+    matched = []
+    totals = {name: {"all": [0, 0], "visible_day": [0, 0]} for name in CLASS_IDS}
     for image, group in rows.groupby("image"):
         result = model.predict(
-            str(DATAROOT / image), conf=confidence, imgsz=640, device=0, verbose=False
+            str(DATAROOT / image), conf=confidence, imgsz=imgsz, device=0, verbose=False
         )[0]
         height_px, width_px = result.orig_shape
         detections = [
@@ -193,18 +264,28 @@ def detected_rows(rows, weights, confidence):
             for c, b in zip(result.boxes.cls.tolist(), result.boxes.xyxy.tolist(), strict=True)
         ]
         gt_rows = group.to_dict("records")
-        for row in gt_rows:
-            totals[row["class"]][1] += 1
-        for gt_index, det_index in match_boxes(gt_rows, detections):
-            row = gt_rows[gt_index]
-            totals[row["class"]][0] += 1
+        pairs = match_boxes(gt_rows, detections, min_iou)
+        hits = {gt for gt, _ in pairs}
+        for index, row in enumerate(gt_rows):
+            for subset in ("all", "visible_day"):
+                if subset == "all" or visible_in_day(row):
+                    totals[row["class"]][subset][1] += 1
+                    totals[row["class"]][subset][0] += index in hits
+        for gt_index, det_index in pairs:
             matched.append(
-                {**row, **detected_geometry(detections[det_index][1], width_px, height_px)}
+                {
+                    **gt_rows[gt_index],
+                    **detected_geometry(detections[det_index][1], width_px, height_px),
+                }
             )
     summary = {
-        name: {"gt_boxes": total, "matched": hit, "recall": round(hit / total, 3)}
-        for name, (hit, total) in totals.items()
-        if total
+        name: {
+            "match_iou": min_iou,
+            "imgsz": imgsz,
+            **{subset: recall_entry(*counts) for subset, counts in subsets.items() if counts[1]},
+        }
+        for name, subsets in totals.items()
+        if subsets["all"][1]
     }
     return pd.DataFrame(matched), summary
 
@@ -267,6 +348,8 @@ def main():
         "--weights", default=str(RESULTS_DIR.parent / "weights" / "yolo26n_navdet.pt")
     )
     parser.add_argument("--conf", type=float, default=0.25)
+    parser.add_argument("--match-iou", type=float, default=MATCH_IOU)
+    parser.add_argument("--imgsz", type=int, default=640)
     args = parser.parse_args()
 
     from nuscenes.nuscenes import NuScenes
@@ -277,7 +360,7 @@ def main():
     cameras, fits = run_gt_boxes(nusc, rows, priors)
     suffix = "mini"
     if args.boxes == "detected":
-        rows, summary = detected_rows(rows, args.weights, args.conf)
+        rows, summary = detected_rows(rows, args.weights, args.conf, args.match_iou, args.imgsz)
         (RESULTS_DIR / "detected_matching.json").write_text(json.dumps(summary, indent=2))
         print(json.dumps(summary, indent=2))
         suffix = "detected_mini"
@@ -287,7 +370,9 @@ def main():
             for r in rows.to_dict("records")
         ]
     )
-    table = summarize(pd.concat([rows, estimates], axis=1), np.random.default_rng(0))
+    combined = pd.concat([rows.reset_index(drop=True), estimates], axis=1)
+    combined = pd.concat([combined, adaptive_estimates(combined, cameras, priors)], axis=1)
+    table = summarize(combined, np.random.default_rng(0))
     table.to_csv(RESULTS_DIR / f"distance_error_{suffix}.csv", index=False)
     print(main_rows(table).drop(columns="gt").to_string(index=False))
 

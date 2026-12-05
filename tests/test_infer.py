@@ -60,3 +60,42 @@ def test_process_frame_annotates_and_returns_records():
     annotated, records = process_frame(model, frame, CAMERA, PRIORS, 0.3)
     assert annotated.any() and not frame.any()
     assert records[0]["depth_m"] == pytest.approx(12.0)
+
+
+def fake_model(boxes_list):
+    boxes = SimpleNamespace(
+        cls=SimpleNamespace(tolist=lambda: [0.0] * len(boxes_list)),
+        conf=SimpleNamespace(tolist=lambda: [0.9] * len(boxes_list)),
+        xyxy=SimpleNamespace(tolist=lambda: [list(b) for b in boxes_list]),
+    )
+    return SimpleNamespace(predict=lambda *a, **k: [SimpleNamespace(boxes=boxes)])
+
+
+def test_calibrator_removes_size_prior_bias_from_the_same_frame():
+    from navdet.geometry.calibrate import HeightCalibrator
+
+    distances = [8.0, 10.0, 12.0, 15.0, 40.0]
+    model = fake_model([cone_box(d, height_m=1.0) for d in distances])
+    frame = np.zeros((900, 1600, 3), dtype=np.uint8)
+    biased = {**PRIORS, 0: {"median_m": 1.5, "relative_std": 0.2}}
+    _, plain = process_frame(model, frame, CAMERA, biased, 0.3)
+    _, adapted = process_frame(
+        model, frame, CAMERA, biased, 0.3, calibrator=HeightCalibrator((0, 1))
+    )
+    far_plain = abs(plain[-1]["depth_m"] - 40.0) / 40.0
+    far_adapted = abs(adapted[-1]["depth_m"] - 40.0) / 40.0
+    assert far_adapted < 0.01
+    assert far_plain > 0.05
+
+
+def test_calibrator_keeps_history_between_frames():
+    from navdet.geometry.calibrate import HeightCalibrator
+
+    calibrator = HeightCalibrator((0, 1))
+    biased = {**PRIORS, 0: {"median_m": 1.5, "relative_std": 0.2}}
+    frame = np.zeros((900, 1600, 3), dtype=np.uint8)
+    near = fake_model([cone_box(d) for d in (8.0, 10.0, 12.0)])
+    process_frame(near, frame, CAMERA, biased, 0.3, calibrator=calibrator)
+    far = fake_model([cone_box(40.0)])
+    _, records = process_frame(far, frame, CAMERA, biased, 0.3, calibrator=calibrator)
+    assert records[0]["depth_m"] == pytest.approx(40.0, rel=0.01)
